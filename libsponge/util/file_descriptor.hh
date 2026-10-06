@@ -9,6 +9,7 @@
 #include <memory>
 
 //! A reference-counted handle to a file descriptor
+//文件描述符
 class FileDescriptor {
     //! \brief A handle on a kernel file descriptor.
     //! \details FileDescriptor objects contain a std::shared_ptr to a FDWrapper.

@@ -6,19 +6,33 @@
 
 using namespace std;
 
+//lab 0 - azur3v1
+//在get_URL函数中完成实现，实现代码使用HTTP（Web）请求的格式。使用TCPSocket类以及Address类
+
 void get_URL(const string &host, const string &path) {
     // Your code here.
-
+    //其实就是把host内的name用http
     // You will need to connect to the "http" service on
     // the computer whose name is in the "host" string,
     // then request the URL path given in the "path" string.
+    TCPSocket sock;
+    sock.connect(Address(host, "http"));
+    //连接到我们的服务器上了 http 接下来我们要获取path的内容了
+    //需要一个请求。
+    sock.write("GET " + path + " HTTP/1.1\r\n");
+    sock.write("Host: " + host + "\r\n");
+    sock.write("Connection: close\r\n");
+    sock.write("\r\n");
+    
+    do{
+        cout << sock.read();
+    } while(!sock.eof());
+    
 
+    //输出所有的server反回的内容 直到eof的返回 ok
     // Then you'll need to print out everything the server sends back,
     // (not just one call to read() -- everything) until you reach
     // the "eof" (end of file).
-
-    cerr << "Function called: get_URL(" << host << ", " << path << ").\n";
-    cerr << "Warning: get_URL() has not been implemented yet.\n";
 }
 
 int main(int argc, char *argv[]) {

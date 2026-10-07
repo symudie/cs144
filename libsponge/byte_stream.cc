@@ -48,7 +48,6 @@ void ByteStream::pop_output(const size_t len) {
 std::string ByteStream::read(const size_t len) {
     std::string result = this->peek_output(len);
     this->pop_output(len);
-    this->read_bytes += result.length();
     return result;
 }
 

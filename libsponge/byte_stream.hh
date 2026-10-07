@@ -11,6 +11,11 @@
 class ByteStream {
   private:
     // Your code here -- add private members as necessary.
+    size_t size;  //!< Maximum number of bytes the stream can hold
+    std::string buffer;  //!< Buffer to hold the bytes in the stream
+    bool input;
+    size_t read_bytes;  //!< Total number of bytes read from the stream
+    size_t write_bytes;  //!< Total number of bytes written to the stream
 
     // Hint: This doesn't need to be a sophisticated data structure at
     // all, but if any of your tests are taking longer than a second,
@@ -48,7 +53,7 @@ class ByteStream {
     //! \returns a string
     std::string peek_output(const size_t len) const;
 
-    //! Remove bytes from the buffer
+    //! Remove bytes from the buffer`
     void pop_output(const size_t len);
 
     //! Read (i.e., copy and then pop) the next "len" bytes of the stream

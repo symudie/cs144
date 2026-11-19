@@ -51,9 +51,14 @@ class NetworkInterface {
         size_t last_updated_ms;  //记录上次更新时间
     };
     std::unordered_map<uint32_t, ArpEntry> _arp_cache{};
+
+    std::unordered_map<uint32_t, size_t> _last_request_time{};
     
     //存储dgram
     std::unordered_map<uint32_t, std::queue<InternetDatagram>> _pending_datagrams{};
+
+    //记录时间
+    size_t _t{0};
 
   public:
     //! \brief Construct a network interface with given Ethernet (network-access-layer) and IP (internet-layer) addresses

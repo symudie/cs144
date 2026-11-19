@@ -44,6 +44,13 @@ void NetworkInterface::send_datagram(const InternetDatagram &dgram, const Addres
         framenew.payload() = dgram.serialize();
         _frames_out.push(framenew);
     } else {
+        //测试里有一个五秒钟内不再重复进行
+        _pending_datagrams[next_hop_ip].push(dgram);
+        const auto last = _last_request_time.find(next_hop_ip);
+        if(last != _last_request_time.end() && _t - last->second < 5000)
+            return;
+
+        
         //广播ARP请求
         ARPMessage arp_request{};
         arp_request.opcode = ARPMessage::OPCODE_REQUEST;
@@ -59,8 +66,8 @@ void NetworkInterface::send_datagram(const InternetDatagram &dgram, const Addres
         framenew.header().type = EthernetHeader::TYPE_ARP;
         framenew.payload() = arp_request.serialize();
         _frames_out.push(framenew);
+        _last_request_time[next_hop_ip] = _t;
         //我们还要保存dgram 
-        _pending_datagrams[next_hop_ip].push(dgram);
         //recv
         //接下来应该等待回复
     }
@@ -86,7 +93,7 @@ optional<InternetDatagram> NetworkInterface::recv_frame(const EthernetFrame &fra
         ARPMessage arp{};
         if(arp.parse(frame.payload()) == ParseResult::NoError){
             //若成功，记住发送者的IP地址和以太网地址之间的映射关系30秒
-            _arp_cache[arp.sender_ip_address] = {arp.sender_ethernet_address, 0};
+            _arp_cache[arp.sender_ip_address] = {arp.sender_ethernet_address, _t};
             //接下来我们先处理一下暂存的数据
             auto pending = _pending_datagrams.find(arp.sender_ip_address);
             if(pending != _pending_datagrams.end()){
@@ -118,13 +125,20 @@ optional<InternetDatagram> NetworkInterface::recv_frame(const EthernetFrame &fra
                 reply.header().type = EthernetHeader::TYPE_ARP;
                 _frames_out.push(reply);
             }
-        return {};
         }
-
     }
+    return {};
 }
 
 //! \param[in] ms_since_last_tick the number of milliseconds since the last call to this method
 void NetworkInterface::tick(const size_t ms_since_lasti_tick) {
-    
+    _t += ms_since_lasti_tick;
+    //遍历一遍我们的哈希
+    for(auto it = _arp_cache.begin(); it != _arp_cache.end() ;){
+        if(_t - it->second.last_updated_ms >= 30000){
+            it = _arp_cache.erase(it);
+        } else{
+            ++it;
+        }
+    }
 }

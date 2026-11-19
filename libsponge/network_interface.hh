@@ -23,12 +23,16 @@
 //! frames. To fill in the Ethernet destination address, it looks up
 //! the Ethernet address of the next IP hop of each datagram, making
 //! requests with the [Address Resolution Protocol](\ref rfc::rfc826).
+//如何查找ip
 //! In the opposite direction, the network interface accepts Ethernet
 //! frames, checks if they are intended for it, and if so, processes
-//! the the payload depending on its type. If it's an IPv4 datagram,
+//! the the payload depending on its type. 
+//ipv4 -栈上 ARP-只是learn
+//! If it's an IPv4 datagram,
 //! the network interface passes it up the stack. If it's an ARP
 //! request or reply, the network interface processes the frame
 //! and learns or replies as necessary.
+
 class NetworkInterface {
   private:
     //! Ethernet (known as hardware, network-access-layer, or link-layer) address of the interface
@@ -39,6 +43,13 @@ class NetworkInterface {
 
     //! outbound queue of Ethernet frames that the NetworkInterface wants sent
     std::queue<EthernetFrame> _frames_out{};
+
+    //为了查询dst 维护一个arp缓存
+    //对应IP地址到以太网地址的映射
+    std::unordered_map<uint32_t, EthernetAddress> _arp_cache{};
+
+    //存储dgram
+    std::unordered_map<uint32_t, std::queue<InternetDatagram>> _pending_datagrams{};
 
   public:
     //! \brief Construct a network interface with given Ethernet (network-access-layer) and IP (internet-layer) addresses

@@ -29,11 +29,41 @@ NetworkInterface::NetworkInterface(const EthernetAddress &ethernet_address, cons
 //! \param[in] dgram the IPv4 datagram to be sent
 //! \param[in] next_hop the IP address of the interface to send it to (typically a router or default gateway, but may also be another host if directly connected to the same network as the destination)
 //! (Note: the Address type can be converted to a uint32_t (raw 32-bit IP address) with the Address::ipv4_numeric() method.)
+//如果dst已知 直接发送 不知则广播
 void NetworkInterface::send_datagram(const InternetDatagram &dgram, const Address &next_hop) {
     // convert IP address of next hop to raw 32-bit representation (used in ARP header)
     const uint32_t next_hop_ip = next_hop.ipv4_numeric();
-
-    DUMMY_CODE(dgram, next_hop, next_hop_ip);
+    //用ARP查询缓存 
+    const auto it = _arp_cache.find(next_hop_ip);
+    if (it != _arp_cache.end()) {
+        //直接发送
+        EthernetFrame framenew{};
+        framenew.header().dst = it->second;
+        framenew.header().src = _ethernet_address;
+        framenew.header().type = EthernetHeader::TYPE_IPv4;
+        framenew.payload() = dgram.serialize();
+        _frames_out.push(framenew);
+    } else {
+        //广播ARP请求
+        ARPMessage arp_request{};
+        arp_request.opcode = ARPMessage::OPCODE_REQUEST;
+        arp_request.sender_ethernet_address = _ethernet_address;
+        arp_request.sender_ip_address = _ip_address.ipv4_numeric();
+        arp_request.target_ethernet_address = {};
+        arp_request.target_ip_address = next_hop_ip;
+        
+        //排队ip数据
+        EthernetFrame framenew{};
+        framenew.header().dst = ETHERNET_BROADCAST;
+        framenew.header().src = _ethernet_address;
+        framenew.header().type = EthernetHeader::TYPE_ARP;
+        framenew.payload() = arp_request.serialize();
+        _frames_out.push(framenew);
+        //我们还要保存dgram 
+        _pending_datagrams[next_hop_ip].push(dgram);
+        //recv
+        //接下来应该等待回复
+    }
 }
 
 //! \param[in] frame the incoming Ethernet frame

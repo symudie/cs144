@@ -9,7 +9,7 @@ using namespace std;
 // Given an incoming Internet datagram, the router decides
 // (1) which interface to send it out on, and
 // (2) what next hop address to send it to.
-
+//哪个接口 下一个跳转到哪
 // For Lab 6, please replace with a real implementation that passes the
 // automated checks run by `make check_lab6`.
 
@@ -28,15 +28,44 @@ void Router::add_route(const uint32_t route_prefix,
                        const size_t interface_num) {
     cerr << "DEBUG: adding route " << Address::from_ipv4_numeric(route_prefix).ip() << "/" << int(prefix_length)
          << " => " << (next_hop.has_value() ? next_hop->ip() : "(direct)") << " on interface " << interface_num << "\n";
-
-    DUMMY_CODE(route_prefix, prefix_length, next_hop, interface_num);
-    // Your code here.
+    
+    //加入路由表中
+    _routes.push_back({route_prefix, prefix_length, next_hop, interface_num});
 }
 
 //! \param[in] dgram The datagram to be routed
 void Router::route_one_datagram(InternetDatagram &dgram) {
-    DUMMY_CODE(dgram);
-    // Your code here.
+    //遍历路由表
+    auto best_match = _routes.end();
+    for(auto it = _routes.begin(); it != _routes.end(); ++it){
+        // /0 匹配所有地址；短路求值避免右移 32 位。
+        const auto len = it->prefix_length;
+        if (len == 0 || (dgram.header().dst >> (32 - len)) == (it->prefix >> (32 - len))) {
+            //我们要找到最匹配的router
+            if(best_match == _routes.end() || it->prefix_length > best_match->prefix_length){
+                best_match = it;
+            }
+        }
+    }
+    //如果不匹配呢
+    if(best_match == _routes.end()){
+        return;
+    } else {
+        //匹配
+        if(dgram.header().ttl <= 1){
+            //ttl不够了
+            return;
+        } else {
+            dgram.header().ttl--;
+            //发送出去
+            auto &interface = _interfaces.at(best_match->interface_num);
+            if(best_match->next_hop.has_value()){
+                interface.send_datagram(dgram, best_match->next_hop.value());
+            } else {
+                interface.send_datagram(dgram, Address::from_ipv4_numeric(dgram.header().dst));
+            }
+        }
+    }
 }
 
 void Router::route() {

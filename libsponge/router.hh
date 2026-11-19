@@ -58,6 +58,16 @@ class Router {
         return _interfaces.size() - 1;
     }
 
+    //我们需要一个vector来存路由表
+    struct RouteEntry{
+        uint32_t prefix;
+        uint8_t prefix_length;
+        std::optional<Address> next_hop;
+        size_t interface_num;
+    };
+
+    std::vector<RouteEntry> _routes{};
+
     //! Access an interface by index
     AsyncNetworkInterface &interface(const size_t N) { return _interfaces.at(N); }
 

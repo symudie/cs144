@@ -46,8 +46,12 @@ class NetworkInterface {
 
     //为了查询dst 维护一个arp缓存
     //对应IP地址到以太网地址的映射
-    std::unordered_map<uint32_t, EthernetAddress> _arp_cache{};
-
+    struct ArpEntry {
+        EthernetAddress ethernet_address;
+        size_t last_updated_ms;  //记录上次更新时间
+    };
+    std::unordered_map<uint32_t, ArpEntry> _arp_cache{};
+    
     //存储dgram
     std::unordered_map<uint32_t, std::queue<InternetDatagram>> _pending_datagrams{};
 

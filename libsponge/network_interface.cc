@@ -38,7 +38,7 @@ void NetworkInterface::send_datagram(const InternetDatagram &dgram, const Addres
     if (it != _arp_cache.end()) {
         //直接发送
         EthernetFrame framenew{};
-        framenew.header().dst = it->second;
+        framenew.header().dst = it->second.ethernet_address;
         framenew.header().src = _ethernet_address;
         framenew.header().type = EthernetHeader::TYPE_IPv4;
         framenew.payload() = dgram.serialize();
@@ -68,9 +68,63 @@ void NetworkInterface::send_datagram(const InternetDatagram &dgram, const Addres
 
 //! \param[in] frame the incoming Ethernet frame
 optional<InternetDatagram> NetworkInterface::recv_frame(const EthernetFrame &frame) {
-    DUMMY_CODE(frame);
-    return {};
+    //接受发给自己的内容
+    if(frame.header().dst != _ethernet_address && frame.header().dst != ETHERNET_BROADCAST){
+        return {};
+    }
+
+    //ipv4
+    if(frame.header().type == EthernetHeader::TYPE_IPv4){
+        InternetDatagram dgram{};
+        if(dgram.parse(frame.payload()) == ParseResult::NoError){
+            return dgram;
+        } else {
+            return {};
+        }
+    } 
+    else if(frame.header().type == EthernetHeader::TYPE_ARP){
+        ARPMessage arp{};
+        if(arp.parse(frame.payload()) == ParseResult::NoError){
+            //若成功，记住发送者的IP地址和以太网地址之间的映射关系30秒
+            _arp_cache[arp.sender_ip_address] = {arp.sender_ethernet_address, 0};
+            //接下来我们先处理一下暂存的数据
+            auto pending = _pending_datagrams.find(arp.sender_ip_address);
+            if(pending != _pending_datagrams.end()){
+                const Address next_hop = Address::from_ipv4_numeric(arp.sender_ip_address);
+                auto &data = pending->second;
+
+                while(!data.empty()){
+                    send_datagram(data.front(), next_hop);
+                    data.pop();
+                }
+
+                _pending_datagrams.erase(pending);
+            }
+            
+            if(arp.opcode == ARPMessage::OPCODE_REQUEST && arp.target_ip_address == _ip_address.ipv4_numeric()){
+                //我们需要发送我们的ARP请求 里面就是我们的ip
+                ARPMessage send{};
+                send.opcode = ARPMessage::OPCODE_REPLY;
+                send.sender_ip_address = _ip_address.ipv4_numeric();
+                send.sender_ethernet_address = _ethernet_address;
+                send.target_ethernet_address = arp.sender_ethernet_address;
+                send.target_ip_address = arp.sender_ip_address;
+
+                //封装到Ethernet里面 发送
+                EthernetFrame reply{};
+                reply.payload() = send.serialize();
+                reply.header().dst = send.target_ethernet_address;
+                reply.header().src = _ethernet_address;
+                reply.header().type = EthernetHeader::TYPE_ARP;
+                _frames_out.push(reply);
+            }
+        return {};
+        }
+
+    }
 }
 
 //! \param[in] ms_since_last_tick the number of milliseconds since the last call to this method
-void NetworkInterface::tick(const size_t ms_since_last_tick) { DUMMY_CODE(ms_since_last_tick); }
+void NetworkInterface::tick(const size_t ms_since_lasti_tick) {
+    
+}

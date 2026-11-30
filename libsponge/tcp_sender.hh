@@ -32,6 +32,21 @@ class TCPSender {
     //! the (absolute) sequence number for the next byte to be sent
     uint64_t _next_seqno{0};
 
+    uint16_t _receiver_window{1};
+    bool _syn_sent{false};
+    bool _fin_sent{false};
+    uint64_t _last_ack{0};
+
+    size_t _time_since_last_retransmission{0};
+    size_t _retransmission_timeout{_initial_retransmission_timeout};
+    unsigned int _consecutive_retransmissions{0};
+
+    struct OutstandingSegment {
+        TCPSegment segment;
+        uint64_t end_seqno;
+    };
+    std::queue<OutstandingSegment> _outstanding{};
+
   public:
     //! Initialize a TCPSender
     TCPSender(const size_t capacity = TCPConfig::DEFAULT_CAPACITY,

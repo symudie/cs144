@@ -14,8 +14,9 @@ using namespace std;
 //! \param n The input absolute 64-bit sequence number
 //! \param isn The initial sequence number
 WrappingInt32 wrap(uint64_t n, WrappingInt32 isn) {
-    DUMMY_CODE(n, isn);
-    return WrappingInt32{0};
+    //绝对序列号n转换为相对序列号
+    uint32_t n_low = static_cast<uint32_t>(n & 0xFFFFFFFF);
+    return isn + n_low;
 }
 
 //! Transform a WrappingInt32 into an "absolute" 64-bit sequence number (zero-indexed)
@@ -29,6 +30,16 @@ WrappingInt32 wrap(uint64_t n, WrappingInt32 isn) {
 //! and the other stream runs from the remote TCPSender to the local TCPReceiver and
 //! has a different ISN.
 uint64_t unwrap(WrappingInt32 n, WrappingInt32 isn, uint64_t checkpoint) {
-    DUMMY_CODE(n, isn, checkpoint);
-    return {};
+    uint64_t period = 1ULL << 32;
+    uint32_t diff = static_cast<uint32_t>(n - isn);
+    //计算圈数和相对序列号
+    const uint64_t candidate = (checkpoint / period) * period + diff;
+
+    //判断处于第几个circle内
+    if (candidate > checkpoint && candidate - checkpoint > period / 2 && candidate >= period)
+        return candidate - period;
+    if (candidate < checkpoint && checkpoint - candidate > period / 2 && candidate <= UINT64_MAX - period)
+        return candidate + period;
+
+    return candidate;
 }

@@ -56,6 +56,9 @@ class TCPReceiver {
     //! \brief handle an inbound segment
     void segment_received(const TCPSegment &seg);
 
+    //! \brief Get the initial sequence number (ISN) for the receiver
+    std::optional<WrappingInt32> _isn{};
+
     //! \name "Output" interface for the reader
     //!@{
     ByteStream &stream_out() { return _reassembler.stream_out(); }

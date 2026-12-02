@@ -26,6 +26,7 @@ void TCPReceiver::segment_received(const TCPSegment &seg) {
         }
     }
 
+    //把这段内容放入到我们的重组流中
     const uint64_t checkpoint = _reassembler.stream_out().bytes_written() + 1;
     uint64_t abs_seqno = unwrap(header.seqno, *_isn, checkpoint);
 
@@ -53,5 +54,4 @@ optional<WrappingInt32> TCPReceiver::ackno() const {
 size_t TCPReceiver::window_size() const {
     //计算总容量_capacity与流重组器_reassembler中已存数据量( _out_put )的差值
     return _capacity - _reassembler.stream_out().buffer_size();
-
 }

@@ -36,24 +36,24 @@ void TCPSender::fill_window() {
         TCPSegment seg{};
         if(!_syn_sent){
             seg.header().syn = true;
-            _syn_sent = true;
         }
         //设置seqno和payload
         seg.header().seqno = next_seqno();
 
-        //设置payload - 扣除SYN
-        size_t room = window_size - seg.length_in_sequence_space();
-        size_t len = std::min({room, TCPConfig::MAX_PAYLOAD_SIZE, _stream.buffer_size()});
+        //设置payload
+        //对方窗口-段长度-发送数量
+        size_t len = std::min({window_size - seg.length_in_sequence_space(), TCPConfig::MAX_PAYLOAD_SIZE, _stream.buffer_size()});
         if(len > 0){
             seg.payload() = Buffer(_stream.read(len));
         }
 
+        //若满足条件则增加FIN
         if(!_fin_sent && _stream.eof() && window_size > seg.length_in_sequence_space()){
             seg.header().fin = true;
             _fin_sent = true;
         }
 
-        //如果没有任何数据可以发送，则直接返回-没有设置syn，没有fin，没有payload
+        //如果没有任何数据可以发送，则直接返回
         const size_t length = seg.length_in_sequence_space();
         if (length == 0)
             return;
@@ -64,6 +64,7 @@ void TCPSender::fill_window() {
 
         //发送数据包并追踪
         _segments_out.push(seg);
+        _syn_sent = true;
         _outstanding.push({seg, _next_seqno + length});
         _next_seqno += length;
 
@@ -80,24 +81,26 @@ void TCPSender::fill_window() {
 void TCPSender::ack_received(const WrappingInt32 ackno, const uint16_t window_size) {
     const uint64_t abs_ack = unwrap(ackno, _isn, _next_seqno);
     //如果传入的 ack 是不可靠的，则直接丢弃
-    if (abs_ack > _next_seqno || abs_ack < _last_ack)
+    if (abs_ack > _next_seqno)
         return;
 
-    //更新窗口大小
-    _receiver_window = window_size;
     //遍历数据结构（用来存储发送的segment），如果一个发送的segment已经被成功接收
     if (abs_ack > _last_ack) {
         _last_ack = abs_ack;
-        //判断是否接受成功
+        //从数据结果中将该segment丢弃
         while (!_outstanding.empty() && _outstanding.front().end_seqno <= abs_ack)
             _outstanding.pop();
 
         //重置重传计时器
         _time_since_last_retransmission = 0;
         _retransmission_timeout = _initial_retransmission_timeout;
-        //重置连续重传计数器
-        _consecutive_retransmissions = 0;
     }
+
+    //重置连续重传计数器
+    _consecutive_retransmissions = 0;
+
+    //更新窗口大小
+    _receiver_window = window_size;
 
     //调用fill_window继续发送数据
     fill_window();

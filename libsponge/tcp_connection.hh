@@ -22,6 +22,11 @@ class TCPConnection {
     bool _linger_after_streams_finish{true};
     bool _is_active{true};
 
+    size_t _time_since_last_segment_received{0};
+
+    //! \brief Send all segments in the outbound queue
+    void flush_sender_segments();
+
   public:
     //! \name "Input" interface for the writer
     //!@{

@@ -1,4 +1,4 @@
-#include "socket.hh"
+#include "tcp_sponge_socket.hh"
 #include "util.hh"
 
 #include <cstdlib>
@@ -15,7 +15,7 @@ void get_URL(const string &host, const string &path) {
     // You will need to connect to the "http" service on
     // the computer whose name is in the "host" string,
     // then request the URL path given in the "path" string.
-    TCPSocket sock;
+    FullStackSocket sock;
     sock.connect(Address(host, "http"));
     //连接到我们的服务器上了 http 接下来我们要获取path的内容了
     //需要一个请求。
@@ -33,6 +33,7 @@ void get_URL(const string &host, const string &path) {
     // Then you'll need to print out everything the server sends back,
     // (not just one call to read() -- everything) until you reach
     // the "eof" (end of file).
+    sock.wait_until_closed();
 }
 
 int main(int argc, char *argv[]) {
